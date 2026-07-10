@@ -1,10 +1,7 @@
 import pytest
-import requests
 import allure
-import random
-from helpers import create_user
+from api_client import StellarBurgersApiClient
 
-BASE_URL = "https://stellarburgers.education-services.ru/api/auth/login"
 
 @allure.title("Авторизация пользователей")
 class TestLoginUser:
@@ -12,15 +9,16 @@ class TestLoginUser:
     @allure.feature("Авторизация пользователей")
     @allure.story("Успешная авторизация существующего пользователя")
     def test_login_success(self,created_user):
+        client = StellarBurgersApiClient()
         user_data = created_user["user_data"]
 
         login_data = {
             "email": user_data["email"],
             "password": user_data["password"]
         }
-        
-        response = requests.post(BASE_URL, json=login_data)
-        response_data = response.json()
+        with allure.step("Логин"):        
+            response = client.login_user(login_data)
+            response_data = response.json()
         
         with allure.step("Проверяем статус ответа"):
             assert response.status_code == 200
@@ -35,6 +33,7 @@ class TestLoginUser:
     @pytest.mark.parametrize("incorrect_field", ["email", "password"])
     def test_login_incorrect_fields(self, incorrect_field,created_user):
 
+        client = StellarBurgersApiClient()
         user_data = created_user["user_data"]
 
         login_data = {
@@ -44,11 +43,12 @@ class TestLoginUser:
         
         login_data[incorrect_field]=" "
         
-        response = requests.post(BASE_URL, json=login_data)
-        response_data = response.json()
+        with allure.step(f"Отправляем запрос с некорректным значением в поле '{incorrect_field}'"):
+            response = client.login_user(login_data)
+            response_data = response.json()
         
         with allure.step("Проверяем статус ответа"):
-           assert response.status_code == 401
+            assert response.status_code == 401
         with allure.step("Проверяем тело ответа"):
             assert response_data["success"] is False
             assert response_data["message"] == "email or password are incorrect"

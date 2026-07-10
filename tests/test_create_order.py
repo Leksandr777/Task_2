@@ -1,10 +1,8 @@
-import requests
+import pytest
 import allure
-from helpers import create_user
-from helpers import get_ingredients
+from api_client import StellarBurgersApiClient
 
 
-BASE_ORDERS_URL = "https://stellarburgers.education-services.ru/api/orders"
 
 @allure.title("Создание заказа")
 class TestCreateOrder:
@@ -13,22 +11,21 @@ class TestCreateOrder:
     @allure.story("Успешное создание заказа с авторизацией")
     def test_create_order_with_auth(self,created_user):
 
-        user_data = created_user["user_data"]
+        client = StellarBurgersApiClient()
         tokens = created_user["registration_response"]
         
-        ingredients = get_ingredients()
+        ingredients_response = client.get_ingredients()
+        ingredients = ingredients_response.json()["data"]
         ingredient_ids = [ingredient["_id"] for ingredient in ingredients]
         
 
-        headers = {
-            "Authorization": f"{tokens['accessToken']}"
-        }
+        headers = {"Authorization": f"{tokens['accessToken']}"}
         order_data = {
             "ingredients": [ingredient_ids[0], ingredient_ids[1]]
         }
-        
-        response = requests.post(BASE_ORDERS_URL, json=order_data, headers=headers)
-        response_data = response.json()
+        with allure.step("Отправляем запрос на создание заказа"):       
+            response = client.create_order(headers, order_data["ingredients"])
+            response_data = response.json()
         
         with allure.step("Проверяем статус ответа"):
             assert response.status_code == 200
@@ -39,19 +36,18 @@ class TestCreateOrder:
     
     @allure.story("Попытка создания заказа без авторизации")
     def test_create_order_without_auth(self):
-
+        client = StellarBurgersApiClient()
         
-        ingredients = get_ingredients()
+        ingredients_response = client.get_ingredients()
+        ingredients = ingredients_response.json()["data"]
         ingredient_ids = [ingredient["_id"] for ingredient in ingredients]
-        
-
 
         order_data = {
             "ingredients": [ingredient_ids[0], ingredient_ids[1]]
         }
-        
-        response = requests.post(BASE_ORDERS_URL, json=order_data)
-        response_data = response.json()
+        with allure.step("Отправляем запрос на создание заказа"):         
+            response = client.create_order({}, order_data["ingredients"])
+            response_data = response.json()
 
         with allure.step("Проверяем статус ответа"):       
             assert response.status_code == 401
@@ -61,16 +57,14 @@ class TestCreateOrder:
 
     @allure.story("Создание заказа без ингредиентов")
     def test_create_order_without_ingredients(self,created_user):
-
-        user_data = created_user["user_data"]
+        client = StellarBurgersApiClient()
 
         tokens = created_user["registration_response"]
-        headers = {
-            "Authorization": f"{create_user()['registration_response']['accessToken']}"
-        }
-        
-        response = requests.post(BASE_ORDERS_URL, json={}, headers=headers)
-        response_data = response.json()
+        headers = {"Authorization": f"{tokens['accessToken']}"}
+
+        with allure.step("Отправляем запрос на создание заказа"):         
+            response = client.create_order(headers, [])
+            response_data = response.json()
         
         with allure.step("Проверяем статус ответа"):  
             assert response.status_code == 400
@@ -80,17 +74,16 @@ class TestCreateOrder:
 
     @allure.story("Создание заказа с неверным хешем ингредиента")
     def test_create_order_with_invalid_ingredient(self,created_user):
-        user_data = created_user["user_data"]
+        client = StellarBurgersApiClient()
         tokens = created_user["registration_response"]
         
         headers = {
             "Authorization": f"{tokens['accessToken']}"
         }
-        order_data = {
-            "ingredients": ["hash"]
-        }
-        
-        response = requests.post(BASE_ORDERS_URL, json=order_data, headers=headers)
+        invalid_ids = ["hash"]  # просто список
+        response = client.create_order(headers, invalid_ids)
+        with allure.step("Отправляем запрос на создание заказа"):         
+            response = client.create_order(headers, invalid_ids)
 
         with allure.step("Проверяем статус ответа"):          
             assert response.status_code == 500

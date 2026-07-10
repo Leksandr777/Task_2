@@ -1,11 +1,10 @@
+
 import pytest
-import requests
 import allure
-from helpers import create_user
 import random
+from api_client import StellarBurgersApiClient
 
 
-BASE_USER_URL = "https://stellarburgers.education-services.ru/api/auth/user"
 @allure.title("Обновление данных пользователя")
 class TestUpdateDataUser:
     
@@ -13,7 +12,7 @@ class TestUpdateDataUser:
     @allure.story("Успешное обновление данных авторизованным пользователем")
     def test_update_data_user_success(self,created_user):
 
-        user_data = created_user["user_data"]
+        client = StellarBurgersApiClient()
         tokens = created_user["registration_response"]
         
         new_name = "NewName"
@@ -25,8 +24,9 @@ class TestUpdateDataUser:
             "email": new_email
         }
         
-        response = requests.patch(BASE_USER_URL, json=update_data, headers=headers)
-        response_data = response.json()
+        with allure.step("Отправляем PATCH для обновления данных"):
+            response = client.update_user(headers, update_data)
+            response_data = response.json()
 
         with allure.step("Проверяем статус ответа"):        
             assert response.status_code == 200
@@ -38,7 +38,7 @@ class TestUpdateDataUser:
     @allure.story("Попытка обновления данных пользователя без авторизации")
     def test_update_without_auth(self,created_user):
 
-        user_data = created_user["user_data"]
+        client = StellarBurgersApiClient()
         tokens = created_user["registration_response"]        
         new_name = "NewName"
         new_email = f"new_user_{random.randint(1, 10000)}@test.ru"
@@ -49,8 +49,9 @@ class TestUpdateDataUser:
             "email": new_email
         }
         
-        response = requests.patch(BASE_USER_URL, json=update_data)
-        response_data = response.json()
+        with allure.step("Отправляем PATCH без заголовка авторизации"):
+            response = client.update_user({}, update_data)
+            response_data = response.json()
         
         with allure.step("Проверяем статус ответа"):          
             assert response.status_code == 401
